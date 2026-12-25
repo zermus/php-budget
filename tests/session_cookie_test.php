@@ -219,6 +219,52 @@ try {
         $insert->execute([$id,$oneTime['id'],date('Y-m-d', strtotime('-4 weeks')),0,0]);
     }
 
+    $today = new DateTimeImmutable('today');
+    $month = $today->modify('first day of this month');
+    $nextMonth = $month->modify('first day of next month');
+    $laterMonth = $nextMonth->modify('first day of next month');
+    $monthly = ['csrf_token' => $csrf, 'name' => 'Monthly edit fixture', 'amount' => '50',
+        'recurrenceType' => 'monthly_day', 'monthDay' => '1'];
+    check(request('/bills/create', $cookies, $monthly)[0] === 302, 'monthly bill is created');
+    $stmt->execute([$id, $monthly['name']]);
+    $monthly['id'] = (int) $stmt->fetchColumn();
+    $pdo->prepare('UPDATE bills SET starts_on = ? WHERE id = ?')->execute([$month->format('Y-m-d'), $monthly['id']]);
+    $insert->execute([$id, $monthly['id'], $month->format('Y-m-d'), 1, 0]);
+    $insert->execute([$id, $monthly['id'], $nextMonth->format('Y-m-d'), 0, 0]);
+    $insert->execute([$id, $monthly['id'], $laterMonth->modify('+19 days')->format('Y-m-d'), 1, 0]);
+    $billDates = $pdo->prepare('SELECT due_date, paid FROM bill_occurrences WHERE bill_id = ? AND due_date <= ? ORDER BY due_date');
+    check(request('/bills/edit', $cookies, array_replace($monthly, ['monthDay' => '15']))[0] === 302, 'monthly due day edit succeeds');
+    check(request('/dashboard', $cookies)[0] === 200 && request('/dashboard', $cookies)[0] === 200, 'dashboard rebuild is repeatable');
+    $billDates->execute([$monthly['id'], $laterMonth->modify('last day of this month')->format('Y-m-d')]);
+    $monthlyDates = $billDates->fetchAll(PDO::FETCH_KEY_PAIR);
+    $expectedMonthlyDates = [
+        $month->format('Y-m-d') => 1,
+        $nextMonth->modify('+14 days')->format('Y-m-d') => 0,
+        $laterMonth->modify('+19 days')->format('Y-m-d') => 1,
+    ];
+
+    $paused = array_replace($monthly, ['name' => 'Pause fixture']);
+    check(request('/bills/create', $cookies, $paused)[0] === 302, 'bill to pause is created');
+    $stmt->execute([$id, $paused['name']]);
+    $paused['id'] = (int) $stmt->fetchColumn();
+    $overdue = $today->modify('-1 day')->format('Y-m-d');
+    $paidFuture = $today->modify('+2 days')->format('Y-m-d');
+    $insert->execute([$id, $paused['id'], $overdue, 0, 0]);
+    $overdueId = (int) $pdo->lastInsertId();
+    $insert->execute([$id, $paused['id'], $today->format('Y-m-d'), 0, 0]);
+    $insert->execute([$id, $paused['id'], $today->modify('+1 day')->format('Y-m-d'), 0, 0]);
+    $insert->execute([$id, $paused['id'], $paidFuture, 1, 0]);
+    check(request('/bills/toggle', $cookies, ['csrf_token' => $csrf, 'id' => $paused['id']])[0] === 302, 'pausing the bill succeeds');
+    [$status, $pausedDashboard] = request('/dashboard', $cookies);
+    check($status === 200, 'dashboard loads after pausing a bill');
+    $billDates->execute([$paused['id'], '2100-01-01']);
+    $pausedDates = $billDates->fetchAll(PDO::FETCH_KEY_PAIR);
+
+    check($monthlyDates === $expectedMonthlyDates, 'due-day edit preserves paid months and moves the unpaid month');
+    check($pausedDates === [$overdue => 0, $paidFuture => 1], 'pausing retains overdue unpaid and all paid entries, but removes unpaid entries due today or later');
+    check(str_contains($pausedDashboard, 'data-overdue="1" data-occurrence-id="' . $overdueId . '"'),
+        'paused overdue occurrence remains visible on the dashboard');
+
     $coadmin = 'coadmin@example.test';
     $pdo->prepare("UPDATE users SET role = 'admin', email = ? WHERE owner_id = ?")->execute([$coadmin,$id]);
     $adminCookies = [];

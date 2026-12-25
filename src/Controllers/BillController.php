@@ -178,16 +178,15 @@ final class BillController
                 return null;
             }
             $newActive = empty($bill['active']) ? 1 : 0;
+            $today = (new DateTimeImmutable('today'))->format('Y-m-d');
             $pdo->prepare('UPDATE bills SET active = ?, starts_on = CASE WHEN ? = 1 THEN ? ELSE starts_on END WHERE id = ?')
-                ->execute([$newActive, $newActive, (new DateTimeImmutable('today'))->format('Y-m-d'), (int) $bill['id']]);
+                ->execute([$newActive, $newActive, $today, (int) $bill['id']]);
 
             if ($newActive === 0) {
-                // Deactivating clears upcoming unpaid occurrences; paid rows stay
-                // as history. Reactivating regenerates lazily.
                 $pdo->prepare(
                     'DELETE FROM bill_occurrences
-                     WHERE bill_id = ? AND user_id = ? AND paid = 0'
-                )->execute([(int) $bill['id'], $userId]);
+                     WHERE bill_id = ? AND user_id = ? AND paid = 0 AND due_date >= ?'
+                )->execute([(int) $bill['id'], $userId, $today]);
             }
             return $newActive;
         });
