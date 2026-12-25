@@ -5,9 +5,9 @@
     "license": "Apache-2.0",
     "require": {
         "php": ">=8.3",
-        "ext-pdo_mysql": "*",
         "ext-mbstring": "*",
-        "phpmailer/phpmailer": "^6.9"
+        "ext-pdo_mysql": "*",
+        "phpmailer/phpmailer": "^7.4.1"
     },
     "autoload": {
         "psr-4": {

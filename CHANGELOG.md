@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.13-beta - 2026-12-25
+
+- Changing a monthly bill's due day no longer creates a second occurrence in a
+  month that already has a paid entry.
+- Deactivating a bill keeps overdue unpaid entries and paid history while
+  removing unpaid entries due today or later.
+- Updated bundled PHPMailer to 7.5.0.
+- The README's Nginx PHP location checks that the requested script exists
+  before passing it to PHP-FPM.
+
+Schema version stays 9. There are no new configuration keys or platform
+requirements, and no database migration, forced sign-in, or token reset.
+
 ## 0.12-beta - 2026-11-26
 
 - Sign-in handles equivalent email spellings consistently and limits repeated
