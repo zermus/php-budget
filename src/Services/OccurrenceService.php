@@ -42,10 +42,27 @@ final class OccurrenceService
              VALUES (?, ?, ?, ?)'
         );
 
+        $paidDates = $pdo->prepare(
+            'SELECT due_date FROM bill_occurrences
+             WHERE user_id = ? AND bill_id = ? AND paid = 1 AND due_date BETWEEN ? AND ?'
+        );
+        $firstDay = $from->format('Y-m-d');
+        $lastDay = $to->modify('last day of this month')->format('Y-m-d');
+
         foreach ($bills->fetchAll() as $bill) {
             $dueDates = self::dueDates($bill, $settings, $from, $to);
+            $paidMonths = [];
+            if ($dueDates !== [] && $bill['recurrence_type'] === 'monthly_day') {
+                // The original due date can differ after a due-day edit.
+                $paidDates->execute([$userId, (int) $bill['id'], $firstDay, $lastDay]);
+                foreach ($paidDates->fetchAll(PDO::FETCH_COLUMN) as $paidDate) {
+                    $paidMonths[substr($paidDate, 0, 7)] = true;
+                }
+            }
             foreach ($dueDates as $dueDate) {
-                $insert->execute([$userId, (int) $bill['id'], $dueDate, (string) $bill['default_amount']]);
+                if (!isset($paidMonths[substr($dueDate, 0, 7)])) {
+                    $insert->execute([$userId, (int) $bill['id'], $dueDate, (string) $bill['default_amount']]);
+                }
             }
         }
     }

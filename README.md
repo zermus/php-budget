@@ -1,6 +1,6 @@
 # php-budget
 
-A simple self-hosted paycheck budgeting app. Version 0.12-beta.
+A simple self-hosted paycheck budgeting app. Version 0.13-beta.
 
 > **Beta:** releases are currently marked beta — the app works and is in
 > daily use, but expect rough edges and back up your database before
@@ -48,7 +48,7 @@ php-budget/
 
 ## Installation
 
-1. Extract `php-budget-0.12-beta.tar.gz` on your server.
+1. Extract `php-budget-0.13-beta.tar.gz` on your server.
 2. Copy `config.sample.php` to `config.php` and fill in the database
    credentials, `base_url`, timezone, and a random `setup_token`. Generate one
    with `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"`. The database user
@@ -64,17 +64,19 @@ php-budget/
    by the installer, see below), then delete `public/install.php` if you like —
    it refuses to reinstall either way.
 
-## Upgrading from 0.11-beta
+## Upgrading from 0.12-beta
 
-These steps also apply to 0.10-beta. Back up the database and `config.php`,
-including the existing `app_key`, before upgrading. Extract
-`php-budget-0.12-beta.tar.gz` over the installation while preserving
+These steps also apply to 0.11-beta and 0.10-beta. Back up the database and
+`config.php`, including the existing `app_key`, before upgrading. Extract
+`php-budget-0.13-beta.tar.gz` over the installation while preserving
 `config.php` and its existing key; do not replace your configuration with the
 sample. The archive excludes `config.php`.
 
-Schema version remains 9: no database migration, release-wide forced sign-in,
-or token reset is required. Review the proxy, SMTP relay and password guidance
-below. For older installations, follow the applicable earlier upgrade steps.
+From 0.12-beta there are no special application upgrade steps. Schema version
+remains 9, with no new configuration keys, requirement changes, release-wide
+forced sign-in, or token reset. If you use Nginx, update its PHP location to
+match the example below. If you are coming from an earlier release, review the
+applicable upgrade steps and operator guidance below.
 
 ## Upgrading from 0.9-beta
 
@@ -128,6 +130,7 @@ server {
     }
 
     location ~ \.php$ {
+        try_files $uri =404;
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
         fastcgi_pass unix:/run/php-fpm/www.sock;
@@ -242,7 +245,10 @@ for anyone in the household from the Users page.
   biweekly checks are two anchors one paycheck apart. New and reactivated
   recurring bills start today, without generating earlier overdue dates.
   Ordinary edits do not reset that start date; existing bills retain their
-  behavior, and one-time bills can still have overdue dates.
+  behavior, and one-time bills can still have overdue dates. Changing a monthly
+  due day does not add another occurrence in a month already paid. Deactivating
+  a bill removes unpaid entries due today or later, but leaves overdue unpaid
+  entries and paid history in place.
 - **Schedule-change warning:** reconciliation removes obsolete future unpaid
   paychecks and bill occurrences. Splits, manual assignments, skips and edited
   amounts on those removed dates are discarded; unpaid bills are reallocated
@@ -257,9 +263,10 @@ for anyone in the household from the Users page.
 ## Upgrading from a previous version
 
 Extract the new tarball over the old directory (your `config.php` is never
-part of a release), sign in as an administrator, and open `install.php` —
-it detects an older schema and applies migrations. Restore the installer
-from the archive if deleted. Back up your database and configuration/key first.
+part of a release). If your schema is older than the release requires, sign in
+as an administrator and open `install.php` to apply migrations. Restore the
+installer from the archive if deleted. Back up your database and
+configuration/key first.
 The upgrade button is only offered to a signed-in administrator, so nobody else
 can run migrations on your install.
 
@@ -301,4 +308,4 @@ Payment still applies to the whole occurrence, including all its split portions:
 Bills decreases, but Remaining does not increase because the money is allocated.
 
 Only stored allocations carry forward; this does not backfill missing historical
-generation. Skipping, deleting, or deactivating bills can remove visibility.
+generation. Skipping an entry or deleting its bill can remove it from view.
